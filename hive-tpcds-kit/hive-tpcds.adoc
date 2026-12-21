@@ -13,13 +13,14 @@
 toc::[]
 
 == Global Configuration
-Define these variables once at the start of your session. They are used across multiple steps in this guide.
+Hive connection settings are in `../automation/cluster.env`, filled in from the main readme before this guide. Do not edit the Beeline URL inside these scripts.
 
 [source,bash]
 ----
-# Data Scale (Defaulting to 10G)
+# Data scale. Use the same value in every command below.
 SCALE_FACTOR="10"
-# Generata a timestamp
+# parquet if Impala or Spark will reuse this data. orc for a Hive-only run.
+FORMAT="parquet"
 LOG_TIME=$(date +%Y%m%d_%H%M%S)
 ----
 
@@ -88,7 +89,7 @@ bison -y -d -v ./tpcds-gen/target/tools/qgen.y
 ----
 
 == Configure the Hive Connection
-Edit `automation/cluster.env`. `tpcds-gen.sh`, `tpcds-setup.sh`, and `util_internalRunQuery.sh` build the Beeline URL from that file.
+`tpcds-gen.sh`, `tpcds-setup.sh`, and `util_internalRunQuery.sh` build the Beeline URL from `../automation/cluster.env`.
 
 * Base cluster: `CLUSTER_PROFILE=base`, plus `ZK_HOSTS`, `REALM`, `TRUSTSTORE`, and `TRUSTSTORE_PASS`.
 * Virtual warehouse: `CLUSTER_PROFILE=vw`, plus `HIVE_VW_HOST`, `HIVE_VW_PRINCIPAL`, `REALM`, `TRUSTSTORE`, and `TRUSTSTORE_PASS`.
@@ -106,7 +107,7 @@ tail -f tpcds-gen-log-${SCALE_FACTOR}.${LOG_TIME}
 == Load Data into Hive (Setup)
 [source,bash]
 ----
-nohup sh tpcds-setup.sh --scale ${SCALE_FACTOR} --dir /tmp/TPC-DS/Hive > tpcds-setup-${SCALE_FACTOR}-log.${LOG_TIME} &
+nohup sh tpcds-setup.sh --scale ${SCALE_FACTOR} --dir /tmp/TPC-DS/Hive --format ${FORMAT} > tpcds-setup-${SCALE_FACTOR}-log.${LOG_TIME} &
 tail -f tpcds-setup-${SCALE_FACTOR}-log.${LOG_TIME}
 ----
 
@@ -124,7 +125,7 @@ Ensure the following settings are applied in Cloudera Manager:
 [source,bash]
 ----
 # Execute with timestamped log file
-nohup sh query_runner.sh ${SCALE_FACTOR} orc > "tpc_run_query_${SCALE_FACTOR}.log.${LOG_TIME}" 2>&1 &
+nohup sh query_runner.sh ${SCALE_FACTOR} ${FORMAT} > "tpc_run_query_${SCALE_FACTOR}.log.${LOG_TIME}" 2>&1 &
 
 # Follow the log
 tail -f "tpc_run_query_${SCALE_FACTOR}.log.${LOG_TIME}"
@@ -168,11 +169,10 @@ If Beeline fails with `PKIX path building failed`:
 [cols="1,2,3", options="header"]
 |===
 | Step | Command | Purpose
-| 1 | `kinit` | Authenticate
-| 2 | `tpcds-build.sh` | Compile tools
-| 3 | `sed` on `tpcds-setup.sh` | Inject connection
+| 1 | `../automation/cluster.env` | Hive URL (`ZK_HOSTS` or `HIVE_VW_HOST`, realm, truststore)
+| 2 | `kinit` | Authenticate
+| 3 | `tpcds-build.sh` | Compile tools
 | 4 | `tpcds-gen.sh` | Generate data
-| 5 | `tpcds-setup.sh` | Load data
-| 6 | `sed` on `util_internalRunQuery.sh` | Setup runner
-| 7 | `query_runner.sh` | Run benchmarks
+| 5 | `tpcds-setup.sh` | Load data in `${FORMAT}`
+| 6 | `query_runner.sh` | Run benchmarks
 |===

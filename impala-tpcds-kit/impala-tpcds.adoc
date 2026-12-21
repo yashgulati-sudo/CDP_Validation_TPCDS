@@ -7,7 +7,7 @@
 
 [NOTE]
 ====
-*Data Reuse:* If you have already generated TPC-DS data as part of the Hive benchmark, the same data can be reused for Impala. Simply point Impala to the existing HDFS location (e.g., `/tmp/TPC-DS/Hive/100`).
+*Data Reuse:* Run this after the Hive guide has generated text data for the same scale. Impala reads that HDFS directory (for scale 10, `/tmp/TPC-DS/Hive/10`). Hosts come from `../automation/cluster.env`, the same file as Hive.
 ====
 
 toc::[]
@@ -46,7 +46,7 @@ This step creates Impala external tables that point to the already-generated TPC
 [source,bash]
 ----
 impala-shell -V -k --ssl \
-  -i ${IMPALA_HOST}:21050 \
+  -i ${IMPALA_HOST}:${IMPALA_PORT:-21050} \
   --var=scale=${SCALE_FACTOR} \
   --var=location=/tmp/TPC-DS/Hive/${SCALE_FACTOR} \
   -f scripts/impala-external.sql
@@ -58,7 +58,7 @@ Define the optimized Parquet-format tables within the Impala catalog:
 [source,bash]
 ----
 impala-shell -V -k --ssl \
-  -i ${IMPALA_HOST}:21050 \
+  -i ${IMPALA_HOST}:${IMPALA_PORT:-21050} \
   --var=scale=${SCALE_FACTOR} \
   -f scripts/impala-parquet.sql
 ----
@@ -69,7 +69,7 @@ Populate the optimized Parquet tables by selecting data from the external tables
 [source,bash]
 ----
 impala-shell -V -k --ssl \
-  -i ${IMPALA_HOST}:21050 \
+  -i ${IMPALA_HOST}:${IMPALA_PORT:-21050} \
   --var=scale=${SCALE_FACTOR} \
   -f scripts/impala-insert.sql
 ----
@@ -80,7 +80,7 @@ This step is **critical** for performance. It computes table and column statisti
 [source,bash]
 ----
 impala-shell -V -k --ssl \
-  -i ${IMPALA_HOST}:21050 \
+  -i ${IMPALA_HOST}:${IMPALA_PORT:-21050} \
   --var=scale=${SCALE_FACTOR} \
   -f scripts/compute-stats.sql
 ----

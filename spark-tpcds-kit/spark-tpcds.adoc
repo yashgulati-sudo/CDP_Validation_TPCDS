@@ -18,16 +18,19 @@ Reference: https://community.cloudera.com/t5/Community-Articles/TPC-DS-on-Cloude
 toc::[]
 
 == Global Configuration
-Define these variables once at the start of your session. They are used across multiple steps in this guide.
+`NAMENODE_HOST`, `NAMENODE_PORT`, and the Spark pool are read from `../automation/cluster.env` (filled in from the main readme). Source it so the standalone `spark3-submit` commands below see `NAMENODE_HOST`. `spark_query_runner.sh` loads that file itself.
 
 [source,bash]
 ----
-# Cluster and Versioning
-export NAMENODE_HOST="pvcbase-master.cldrsetup.local"
+set -a
+source ../automation/cluster.env
+set +a
+
+# Standalone datagen JARs only. The Impala-Parquet path does not use these.
 export SPARK_DATAGEN_VERSION="3.2.0.2.12"
 export QUERY_EXEC_VERSION="3.4.1-1.0"
 
-# Data Scale (Defaulting to 10G)
+# Same scale you used for Hive and Impala.
 export SCALE_FACTOR="10"
 ----
 
@@ -234,7 +237,7 @@ Set these for your cluster:
 | Variable | Default | Set it to
 
 | `NAMENODE_HOST`
-| `pvcbase-master.cldrsetup.local`
+| empty until you set it
 | Your namenode hostname
 
 | `NAMENODE_PORT`
@@ -273,7 +276,7 @@ Size the Spark pool for your workers. Keep `EXECUTOR_CORES` at 4. On each worker
 | 8G / 2G
 |===
 
-Leave `EXEC_OVERHEAD` and `SHUFFLE_PARTS` unset. The script uses 4G and 200 below scale 5000, and 6G and 800 at scale 5000 and above. On the 3-worker example, export `SHUFFLE_PARTS=240` for a scale of 5000 or more (12 executors × 4 cores × 5).
+Leave `EXEC_OVERHEAD` and `SHUFFLE_PARTS` empty in `cluster.env`. The script uses 4G and 200 below scale 5000, and 6G and 800 at scale 5000 and above. On the 3-worker example, set `SHUFFLE_PARTS=240` for a scale of 5000 or more (12 executors × 4 cores × 5).
 
 You only need these when the default path or database name is wrong:
 
@@ -296,24 +299,18 @@ You only need these when the default path or database name is wrong:
 
 === Run
 
-From `spark-tpcds-kit/`:
+From `spark-tpcds-kit/`, after `cluster.env` has `NAMENODE_HOST` and the pool you chose above:
 
 [source,bash]
 ----
-export NAMENODE_HOST="pvcbase-master.cldrsetup.local"
-export NUM_EXECUTORS=40
-export EXECUTOR_CORES=4
-export EXECUTOR_MEMORY=16G
-export DRIVER_MEMORY=8G
-export DRIVER_OVERHEAD=2G
+# One run at the same scale as Hive and Impala. CSV: /tmp/spark_tpcds_results/spark_sf<SCALE>_run1.csv
+./spark_query_runner.sh ${SCALE_FACTOR} 1
 
-# Three runs of every query. CSVs: spark_sf5000_run1.csv, run2, run3
+# Three runs of every query at scale 5000. CSVs: spark_sf5000_run1.csv, run2, run3
 ./spark_query_runner.sh 5000 "1 2 3"
 
-# One run, three queries, smaller pool
-export NUM_EXECUTORS=12
-export EXECUTOR_MEMORY=8G
-./spark_query_runner.sh 500 1 "query32,query79,query90"
+# One run, three queries
+./spark_query_runner.sh ${SCALE_FACTOR} 1 "query32,query79,query90"
 ----
 
 The script runs `kinit` from `HIVE_KT` before each run. Results land in `OUT_DIR`.
