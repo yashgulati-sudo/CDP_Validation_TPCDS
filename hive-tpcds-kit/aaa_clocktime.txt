@@ -1,0 +1,3 @@
+Run queries for TPC-DS orc at scale 100
+Wed Apr 29 03:27:25 AM PDT 2026
+

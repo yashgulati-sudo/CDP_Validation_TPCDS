@@ -1,0 +1,6 @@
+Run queries for Impala TPC-DS parquet at scale 100
+Sun Apr 26 12:59:09 AM PDT 2026
+
+Finished
+Sun Apr 26 01:33:14 AM PDT 2026
+
